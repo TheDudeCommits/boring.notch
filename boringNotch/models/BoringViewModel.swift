@@ -22,6 +22,7 @@ class BoringViewModel: NSObject, ObservableObject {
     @Published var dragDetectorTargeting: Bool = false
     @Published var generalDropTargeting: Bool = false
     @Published var dropZoneTargeting: Bool = false
+    @Published var driveDropTargeting: Bool = false
     @Published var dropEvent: Bool = false
     @Published var anyDropZoneTargeting: Bool = false
     var cancellables: Set<AnyCancellable> = []
@@ -35,6 +36,11 @@ class BoringViewModel: NSObject, ObservableObject {
     @Published var screenUUID: String?
 
     @Published var notchSize: CGSize = getClosedNotchSize()
+    /// Size of the open notch: the default, or the pinned notch's chosen size.
+    @Published var openSize: CGSize = openNotchSize
+    /// The pinned notch has been dragged away from its home under the camera.
+    @Published var isDetached: Bool = false
+    weak var window: NSWindow?
     @Published var closedNotchSize: CGSize = getClosedNotchSize()
     
     let webcamManager = WebcamManager.shared
@@ -59,9 +65,9 @@ class BoringViewModel: NSObject, ObservableObject {
         notchSize = getClosedNotchSize(screenUUID: screenUUID)
         closedNotchSize = notchSize
 
-        Publishers.CombineLatest3($dropZoneTargeting, $dragDetectorTargeting, $generalDropTargeting)
-            .map { shelf, drag, general in
-                shelf || drag || general
+        Publishers.CombineLatest4($dropZoneTargeting, $dragDetectorTargeting, $generalDropTargeting, $driveDropTargeting)
+            .map { shelf, drag, general, drive in
+                shelf || drag || general || drive
             }
             .assign(to: \.anyDropZoneTargeting, on: self)
             .store(in: &cancellables)
@@ -190,7 +196,7 @@ class BoringViewModel: NSObject, ObservableObject {
     }
 
     func open() {
-        self.notchSize = openNotchSize
+        self.notchSize = openSize
         self.notchState = .open
         
         // Force music information update when notch is opened
@@ -200,6 +206,10 @@ class BoringViewModel: NSObject, ObservableObject {
     func close() {
         // Do not close while a share picker or sharing service is active
         if SharingStateManager.shared.preventNotchClose {
+            return
+        }
+        // A pinned notch stays open on the desktop (full-screen spaces still close it)
+        if PinnedNotch.holdsOpen(self) {
             return
         }
         self.notchSize = getClosedNotchSize(screenUUID: self.screenUUID)

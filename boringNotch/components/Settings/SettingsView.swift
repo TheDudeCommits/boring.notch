@@ -51,6 +51,15 @@ struct SettingsView: View {
                 NavigationLink(value: "Shelf") {
                     Label("Shelf", systemImage: "books.vertical")
                 }
+                NavigationLink(value: "Jot") {
+                    Label("Jot", systemImage: "checklist")
+                }
+                NavigationLink(value: "Drive") {
+                    Label("Google Drive", systemImage: "icloud.and.arrow.up")
+                }
+                NavigationLink(value: "Devices") {
+                    Label("Devices", systemImage: "gauge.with.dots.needle.33percent")
+                }
                 NavigationLink(value: "Shortcuts") {
                     Label("Shortcuts", systemImage: "keyboard")
                 }
@@ -85,6 +94,12 @@ struct SettingsView: View {
                     Charge()
                 case "Shelf":
                     Shelf()
+                case "Jot":
+                    JotSettings()
+                case "Drive":
+                    DriveSettings()
+                case "Devices":
+                    DevicesSettings()
                 case "Shortcuts":
                     Shortcuts()
                 case "Extensions":

@@ -85,3 +85,27 @@ Run `codesign --verify --deep --strict` on the app, `hdiutil verify` on the DMG,
 ## Suggested next-session prompt
 
 Read HANDOVER.md on branch codex/lyrics-notch-toggle, inspect the current checkout, fix the passive lyrics overlay disappearing over Arc/fullscreen when the mic toggle is enabled, verify the behavior, push the fix, and provide a locally signed updated DMG. Start by checking fullscreen hiding policy before assuming a window-level issue.
+
+## Jot, Google Drive and Devices (branch `feature/notch-jot-drive`, December 2026)
+
+Three additions, all in `boringNotch/integrations/` (a folder Xcode syncs automatically, so new files there compile with no project edits):
+
+- **Jot tab** (`JotManager.swift`, `JotView.swift`). The owner's synced to-do list. Open tasks and a "New task" line are on the left; crossed-off tasks are on the right, newest first. It uses the Jot server's REST API and live SSE stream, and queues changes while offline. The server and device key are in Settings ▸ Jot (Defaults `jotServer`, `jotKey`). The notch window can take typing only while this tab is on screen (`NotchKeyboard.swift`, `BoringNotchSkyLightWindow.acceptsKeyboard`). The panel becomes key only when a text field is clicked, and typing goes back to the frontmost app when the tab leaves.
+- **Drive square** (`GoogleDriveService.swift`, `DriveDropView.swift`). This sits beside AirDrop in the shelf. A dropped file uploads to My Drive ▸ "Boring Notch" (folders go as a zip) and is shared so anyone with the link can edit; the role can be changed in Settings. The link is copied and a chime plays. Sign-in uses Google OAuth (PKCE plus a loopback redirect, scopes drive.file, openid and email). The OAuth client comes from Google Cloud project `boring-notch-drive` and lives in the **git-ignored** `integrations/GoogleOAuth.plist`; without that file, Settings shows fields to paste a client. The refresh token is stored in the sandbox container, not the keychain, because ad-hoc builds would prompt for a password after every update.
+- **Devices tab** (`DevicesManager.swift`, `DevicesView.swift`). There is a card each for the PC, Mac mini and MacBook Air: CPU, GPU, memory, storage, active Claude and Codex sessions, and alerts. Small reporters on each machine post to the Jot server's `/api/devices`; see `jot/README.md` on Dude-PC. A dot beside the closed notch flags urgent alerts, and orange warnings can be added in Settings ▸ Devices.
+
+- **Pin** (`PinnedNotch.swift`, pin button in `BoringHeader`). A pinned notch stays open on ordinary desktops: `BoringViewModel.close()` returns early while `PinnedNotch.holdsOpen`. In a full-screen Space (`hideOnClosed`) it closes and shows only on hover; the Air uses "Hide for all apps" (`hideNotchOption = always`). While pinned:
+  - Drag the empty top bar (`NotchDragArea`, `performDrag`) to move it.
+  - Resize from the bottom-right grip (`NotchResizeGrip`; size lives in `vm.openSize`).
+  - Away from the camera it draws as a rounded floating panel (`vm.isDetached`). Dropping it within about 70 pt of the top centre snaps it home.
+  - The frame is saved in Defaults `pinnedNotchFrame`, relative to the screen.
+  - Unpinning puts it back at the notch at the default 640 × 190.
+
+Other changes: `NotchViews` has `.jot` and `.devices` cases, tabs are filtered by their settings, and `BoringViewModel.driveDropTargeting` keeps the notch open while a drag hovers the Drive square.
+
+Build: the Air no longer has Xcode, so build on the Mac mini and copy the app to the Air:
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild build -project boringNotch.xcodeproj -scheme boringNotch -configuration Release -destination 'generic/platform=macOS' CODE_SIGN_IDENTITY=-`
+
+UI check over SSH: macOS blocks screen capture for remote shells. Run `defaults write ~/Library/Containers/theboringteam.boringnotch/Data/Library/Preferences/theboringteam.boringnotch.plist debugSnapshots -bool true`, set `debugSnapshotTab` (home, jot, devices or shelf), restart the app, then post the distributed notification `theboringteam.boringnotch.snapshot` (for example from `osascript -l JavaScript`). The notch opens that tab and writes `<container>/tmp/notch-snapshot.png`. Delete `debugSnapshots` when done (`NotchSnapshot.swift`).
+
+Not yet verified: dragging and resizing the pinned notch with a real mouse (only its saved-frame placement was checked, via snapshots), a real Drive upload (the owner signed in on 3 Dec but hadn't dropped a file), typing in the Jot tab on the real screen, and the attention dot's position with the music live activity showing.

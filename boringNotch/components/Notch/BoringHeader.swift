@@ -13,10 +13,11 @@ struct BoringHeader: View {
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
     @ObservedObject var coordinator = BoringViewCoordinator.shared
     @StateObject var tvm = ShelfStateViewModel.shared
+    @Default(.notchPinned) private var notchPinned
     var body: some View {
         HStack(spacing: 0) {
             HStack {
-                if (!tvm.isEmpty || coordinator.alwaysShowTabs) && Defaults[.boringShelf] {
+                if ((!tvm.isEmpty || coordinator.alwaysShowTabs) && Defaults[.boringShelf]) || Defaults[.jotEnabled] {
                     TabSelectionView()
                 } else if vm.notchState == .open {
                     EmptyView()
@@ -42,6 +43,22 @@ struct BoringHeader: View {
                         OpenNotchHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value, icon: $coordinator.sneakPeek.icon)
                             .transition(.scale(scale: 0.8).combined(with: .opacity))
                     } else {
+                        Button(action: {
+                            PinnedNotch.togglePin(vm)
+                        }) {
+                            Capsule()
+                                .fill(.black)
+                                .frame(width: 30, height: 30)
+                                .overlay {
+                                    Image(systemName: notchPinned ? "pin.fill" : "pin")
+                                        .rotationEffect(.degrees(45))
+                                        .foregroundColor(notchPinned ? .white : .gray)
+                                        .padding()
+                                        .imageScale(.medium)
+                                }
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                        .help(notchPinned ? "Unpin: close when the pointer leaves" : "Pin: keep open on the desktop; drag the top bar to move, the corner to resize")
                         if Defaults[.showMirror] {
                             Button(action: {
                                 vm.toggleCameraPreview()
@@ -99,6 +116,12 @@ struct BoringHeader: View {
             .zIndex(2)
         }
         .foregroundColor(.gray)
+        .background {
+            // While pinned, the empty parts of the top bar move the notch
+            if notchPinned && vm.notchState == .open && !vm.hideOnClosed {
+                NotchDragArea()
+            }
+        }
         .environmentObject(vm)
     }
 

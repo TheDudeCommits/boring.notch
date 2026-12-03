@@ -114,6 +114,23 @@ struct ContentView: View {
         return chinWidth
     }
 
+    @Default(.notchPinned) private var notchPinned
+
+    /// The pinned notch was dragged away from the camera: draw it as a floating rounded panel.
+    private var floatsDetached: Bool {
+        vm.isDetached && vm.notchState == .open
+    }
+
+    private var notchClipShape: AnyShape {
+        floatsDetached
+            ? AnyShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            : AnyShape(currentNotchShape)
+    }
+
+    private var showsResizeGrip: Bool {
+        notchPinned && vm.notchState == .open && !vm.hideOnClosed
+    }
+
     private var shouldShowPassiveLyrics: Bool {
         enableLyrics
             && vm.notchState == .closed
@@ -140,12 +157,20 @@ struct ContentView: View {
                     )
                     .padding([.horizontal, .bottom], notchOuterChromePadding)
                     .background(.black)
-                    .clipShape(currentNotchShape)
+                    .clipShape(notchClipShape)
                     .overlay(alignment: .top) {
-                        Rectangle()
-                            .fill(.black)
-                            .frame(height: 1)
-                            .padding(.horizontal, topCornerRadius)
+                        if !floatsDetached {
+                            Rectangle()
+                                .fill(.black)
+                                .frame(height: 1)
+                                .padding(.horizontal, topCornerRadius)
+                        }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        if showsResizeGrip {
+                            NotchResizeGrip(vm: vm)
+                                .padding(floatsDetached ? 8 : 10)
+                        }
                     }
                     .shadow(
                         color: ((usesExpandedNotchChrome || isHovering) && Defaults[.enableShadow])
@@ -241,8 +266,36 @@ struct ContentView: View {
                 }
             }
         }
+        .overlay(alignment: .top) {
+            // A machine needs attention: a small dot just right of the closed notch.
+            if vm.notchState == .closed && !vm.hideOnClosed && !shouldShowPassiveLyrics {
+                NotchAttentionDot()
+                    .offset(
+                        x: min(computedChinWidth / 2 + 10, vm.openSize.width / 2 - 8),
+                        y: max(0, vm.effectiveClosedNotchHeight / 2 - 3)
+                    )
+            }
+        }
+        .onAppear {
+            _ = JotManager.shared
+            _ = DevicesManager.shared
+            NotchSnapshot.installIfEnabled()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { PinnedNotch.apply(vm) }
+        }
+        .onChange(of: notchPinned) { _, _ in
+            PinnedNotch.apply(vm)
+        }
+        .onChange(of: vm.hideOnClosed) { _, fullScreen in
+            PinnedNotch.apply(vm, enteringFullScreen: fullScreen)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .notchSnapshotOpen)) { _ in
+            doOpen()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .notchSnapshotClose)) { _ in
+            vm.close()
+        }
         .padding(.bottom, 8)
-        .frame(maxWidth: windowSize.width, maxHeight: windowSize.height, alignment: .top)
+        .frame(maxWidth: vm.openSize.width, maxHeight: vm.openSize.height + shadowPadding, alignment: .top)
         .compositingGroup()
         .scaleEffect(
             x: gestureScale,
@@ -389,6 +442,10 @@ struct ContentView: View {
                     switch coordinator.currentView {
                     case .home:
                         NotchHomeView(albumArtNamespace: albumArtNamespace)
+                    case .jot:
+                        JotView()
+                    case .devices:
+                        DevicesView()
                     case .shelf:
                         ShelfView()
                     }

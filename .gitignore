@@ -53,3 +53,6 @@ build/
 *.xcarchive
 *.dSYM
 
+
+# Google OAuth client for the Drive drop zone (local only)
+boringNotch/integrations/GoogleOAuth.plist

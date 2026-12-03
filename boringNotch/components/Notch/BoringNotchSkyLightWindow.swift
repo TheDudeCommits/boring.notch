@@ -108,7 +108,20 @@ class BoringNotchSkyLightWindow: NSPanel {
     }
     
     private var observers: Set<AnyCancellable> = []
-    
-    override var canBecomeKey: Bool { false }
+
+    /// True while a view that takes typing (the Jot tab) is on screen. The panel then becomes key
+    /// only when a text field is clicked, without activating the app; typing goes back to the
+    /// app the person was using as soon as that view leaves.
+    var acceptsKeyboard = false {
+        didSet {
+            guard oldValue != acceptsKeyboard else { return }
+            becomesKeyOnlyIfNeeded = true
+            if !acceptsKeyboard && isKeyWindow {
+                NotchKeyboard.returnFocus()
+            }
+        }
+    }
+
+    override var canBecomeKey: Bool { acceptsKeyboard }
     override var canBecomeMain: Bool { false }
 }

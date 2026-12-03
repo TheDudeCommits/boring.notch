@@ -236,7 +236,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let styleMask: NSWindow.StyleMask = [.borderless, .nonactivatingPanel, .utilityWindow, .hudWindow]
         
         let window = BoringNotchSkyLightWindow(contentRect: rect, styleMask: styleMask, backing: .buffered, defer: false)
-        
+        viewModel.window = window
+
         // Enable SkyLight only when screen is locked
         if isScreenLocked {
             window.enableSkyLight()
@@ -507,6 +508,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     if viewModel.notchState == .closed {
                         viewModel.close()
                     }
+                    PinnedNotch.apply(viewModel)
                 }
             }
         } else {
@@ -539,6 +541,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if vm.notchState == .closed {
                     vm.close()
                 }
+                PinnedNotch.apply(vm)
             }
         }
     }
